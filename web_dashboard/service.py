@@ -633,7 +633,7 @@ class DashboardService:
             rows.sort(key=lambda item: (not item["selected"], item["status"] == "completed", item["title"]))
             percent = round(total_done * 100 / total_points, 1) if total_points else 0
             is_running = any(profile.name in running_profiles for profile in profiles)
-            archived = not any(profile.name.startswith("hosted-") for profile in profiles)
+            archived = not is_running and not any(profile.name.startswith("hosted-") for profile in profiles)
             return {
                 "username": username,
                 "name": name,

@@ -1,11 +1,12 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 from web_dashboard.service import (
     AssessmentRateLimitError,
     DashboardService,
+    ProfileConfig,
     accepted_course_gap,
     assessment_response_is_limited,
     course_progress_with_accepted_gaps,
@@ -17,6 +18,27 @@ from web_dashboard.service import (
 
 
 class DashboardParsingTests(unittest.TestCase):
+    def test_running_named_profile_is_not_archived(self):
+        with TemporaryDirectory() as directory:
+            service = DashboardService(Path(directory))
+            profile = ProfileConfig('Current-daytime', 'test', '', (), Path(directory) / 'profile.json')
+            client = Mock()
+            client.get_name.return_value = 'Current'
+            client.get_fid.return_value = ''
+            client.get_course_list.return_value = []
+            with (
+                patch.object(service, '_client', return_value=client),
+                patch.object(service, '_signals', return_value={'text': ''}),
+                patch('web_dashboard.service.SessionManager.get_session') as session,
+            ):
+                session.return_value.get.return_value.status_code = 200
+                session.return_value.get.return_value.text = ''
+                active = service._scan_account('test', [profile], {profile.name})
+                idle = service._scan_account('test', [profile], set())
+            self.assertFalse(active['archived'])
+            self.assertEqual(active['status'], 'running')
+            self.assertTrue(idle['archived'])
+
     def test_detects_assessment_verification_redirects(self):
         response = type(
             "Response",
